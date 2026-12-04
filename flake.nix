@@ -1,6 +1,13 @@
 {
   description = "GitHub CLI extension to generate a daily report (nippou)";
 
+  nixConfig = {
+    extra-substituters = [ "https://ryoppippi.cachix.org" ];
+    extra-trusted-public-keys = [
+      "ryoppippi.cachix.org-1:b2LbtWNvJeL/qb1B6TYOMK+apaCps4SCbzlPRfSQIms="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
@@ -8,10 +15,8 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    git-hooks = {
-      url = "github:cachix/git-hooks.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # No nixpkgs follows: on its own nixpkgs, repo-hooks' hk matches the build on ryoppippi.cachix.org instead of compiling locally.
+    repo-hooks.url = "github:x-ryoppippi/repo-hooks.nix";
   };
 
   outputs =
@@ -20,10 +25,11 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
-      git-hooks,
       ...
     }:
     flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.repo-hooks.flakeModules.default ];
+
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -62,26 +68,24 @@
       };
 
       perSystem =
-        { pkgs, system, ... }:
+        { config, pkgs, ... }:
         let
           treefmtEval = treefmt-nix.lib.evalModule pkgs ./treefmt.nix;
-
-          pre-commit-check = git-hooks.lib.${system}.run {
-            src = ./.;
-            hooks = {
-              treefmt = {
-                enable = true;
-                package = treefmtEval.config.build.wrapper;
-              };
-            };
-          };
+          treefmt = pkgs.lib.getExe treefmtEval.config.build.wrapper;
         in
         {
           formatter = treefmtEval.config.build.wrapper;
 
-          checks = {
-            formatting = treefmtEval.config.build.check self;
-            inherit pre-commit-check;
+          checks.formatting = treefmtEval.config.build.check self;
+
+          repo-hooks.settings.hooks.pre-commit = {
+            fix = true;
+            stash = "git";
+            steps.treefmt = {
+              glob = "**/*";
+              check = "${treefmt} --fail-on-change --no-cache {{files}}";
+              fix = "${treefmt} {{files}}";
+            };
           };
 
           packages.default = (pkgs.extend self.overlays.default).gh-nippou;
@@ -106,8 +110,9 @@
               gotools
               go-tools
               just
+              config.repo-hooks.runner
             ];
-            inherit (pre-commit-check) shellHook;
+            inherit (config.repo-hooks) shellHook;
           };
         };
     };
