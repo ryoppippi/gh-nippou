@@ -48,7 +48,7 @@
 
               subPackages = [ "." ];
 
-              vendorHash = "sha256-opwkvZURynI5iWAOX5TyHMt2oTqWZ+OeYcXqI+7owZk=";
+              vendorHash = "sha256-trc/5BbUtShXYK1WjR1RyCBkB14UoC5ZPo2iLgbOdAw=";
 
               ldflags = [
                 "-s"
