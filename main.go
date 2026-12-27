@@ -155,12 +155,6 @@ func fetchEvents(ctx context.Context, client *github.Client, user string, sinceT
 		if resp.NextPage == 0 {
 			break
 		}
-		if len(events) > 0 {
-			lastEvent := events[len(events)-1]
-			if lastEvent.CreatedAt.Time.Before(sinceTime) {
-				break
-			}
-		}
 		opt.Page = resp.NextPage
 	}
 
